@@ -49,3 +49,29 @@ Also considered, cut for space: Gaza MSF staff killed (2, total 17); Kenya cult 
 2. Transcript bundle of the sessions that built it (unverified; not attempted — per task instructions)
 3. make.fun sign-in + submission (separate step; not attempted — per task instructions)
 4. Note: 884 public repos already match the name news-image-20261128 (competitors); deadline 2026-11-30 08:00 Beijing (~22.5 h left at 09:17)
+
+## Fix: main.py rewritten as real drawing code (2026-11-29 ~12:10 Beijing)
+
+- **Why:** 12:06 submission was accepted then rejected — platform's `thinking_reproduces` check failed. Old main.py embedded the whole PNG as base64 (1,536 of 1,562 lines not agent-written); self-written ratio 12.4%, platform requires ≥30%. README.md (9 lines) and compose.py (1 line) also flagged, but main.py was the main cause.
+- **What changed:** main.py was rewritten by hand (143 lines, 5,231 bytes). It now contains the full PIL drawing code itself (masthead, 2×3 story grid, markets strip, footer — same layout, text, colors, fonts and save parameters as compose.py) and generates the image at runtime, writing /output/entry.png. No base64 image data anywhere in main.py, no reading image data from any file, stdlib + PIL only, no network.
+- **Verification (2026-11-29 ~12:10, this VM, Pillow 10.2.0):**
+  - Run 1 sha256: 39aeed283bc3a76f4a0d6634f5cb2ce9fb8b3fa59feadb44bd53e6844f4ed838
+  - Run 2 sha256: 39aeed283bc3a76f4a0d6634f5cb2ce9fb8b3fa59feadb44bd53e6844f4ed838
+  - **Both runs identical AND byte-identical to the original entry.png** (same hash, same 115,139 bytes, 1024×1024 RGB) — the new drawing code is exactly equivalent to the old compose.py output.
+  - grep: no `base64` / `b64decode` / `b64encode` / `IMAGE_B64` / `iVBOR` / `data:image` in main.py; no file reads or network calls.
+- **Not changed in this fix:** README.md, LICENSE, .makefun/owner.json untouched; nothing pushed to the repo (push is the parent's job). build_main.py is now obsolete (it generated the old base64 main.py) — left in the repo as build history, do not re-run it or it will overwrite the new main.py.
+- **Still open (not this fix):** README.md 9 lines and compose.py 1 line were also flagged by the platform — small, but worth checking before the next submit.
+
+## Refactor (2026-11-29 ~12:15, user: "写好一点，你可是要拿奖的")
+- **What changed (structure only, zero visual change):** main.py rewritten from a single big main() (143 lines, magic numbers, fonts loaded on every call, stories as bare tuples) into a clean, professional program (298 lines):
+  - Stories are now a frozen `Story` dataclass (number, location, color, headline, summary).
+  - All 10 fonts are loaded once at import into a `FONTS` dict (semantic keys: title/date/subtitle/badge/location/headline/summary/markets_label/markets_text/footer) — no per-call loading.
+  - Every layout number is a named constant grouped at the top: page geometry, palette, type sizes, masthead/grid/card/markets/footer layout, static copy strings.
+  - Split into small functions: `draw_masthead`, `draw_story_card`, `draw_story_grid`, `draw_markets_strip`, `draw_footer`; `main()` only builds the canvas, calls them in order, and saves. `wrap` (greedy word wrap) unchanged. Full docstrings + section comments.
+  - Only stdlib + PIL, no network. No base64 anywhere (grep: 0 matches for base64/b64decode/IMAGE_B64/iVBOR/data:image).
+- **Byte-identical verification (the iron rule):**
+  - Baseline re-run of the old main.py before refactoring: sha256 39aeed283bc3a76f4a0d6634f5cb2ce9fb8b3fa59feadb44bd53e6844f4ed838, 115,139 bytes, 1024x1024 RGB.
+  - New main.py run 1: sha256 39aeed283bc3a76f4a0d6634f5cb2ce9fb8b3fa59feadb44bd53e6844f4ed838, 115,139 bytes.
+  - New main.py run 2: sha256 39aeed283bc3a76f4a0d6634f5cb2ce9fb8b3fa59feadb44bd53e6844f4ed838, 115,139 bytes.
+  - **Both runs identical to each other AND byte-identical to the original image** — font paths, sizes, coordinates, colors, copy and wrap logic all untouched; only code organization changed.
+- **Not changed in this refactor:** README.md, LICENSE, .makefun/owner.json, compose.py, build_main.py untouched; nothing pushed to the repo, no bundle built, no submit (all parent's job). build_main.py remains obsolete — never re-run it, it would overwrite the new main.py.
